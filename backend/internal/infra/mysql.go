@@ -65,7 +65,7 @@ func InitMySQL(cfg config.DatabaseConfig, log zerolog.Logger) (*gorm.DB, error) 
 		return nil, fmt.Errorf("ping mysql: %w", err)
 	}
 
-	if err := db.AutoMigrate(&model.User{}, &model.Paper{}); err != nil {
+	if err := db.AutoMigrate(&model.User{}); err != nil {
 		return nil, fmt.Errorf("auto migrate: %w", err)
 	}
 

@@ -10,10 +10,10 @@ import (
 type Config struct {
 	Server    ServerConfig    `mapstructure:"server"`
 	Log       LogConfig       `mapstructure:"log"`
-	CORS      CORSConfig      `mapstructure:"cors"`
 	RateLimit RateLimitConfig `mapstructure:"rate_limit"`
 	Database  DatabaseConfig  `mapstructure:"database"`
 	Redis     RedisConfig     `mapstructure:"redis"`
+	RabbitMQ  RabbitMQConfig  `mapstructure:"rabbitmq"`
 	JWT       JWTConfig       `mapstructure:"jwt"`
 }
 
@@ -27,14 +27,6 @@ type ServerConfig struct {
 type LogConfig struct {
 	Level  string `mapstructure:"level"`
 	Format string `mapstructure:"format"`
-}
-
-type CORSConfig struct {
-	AllowedOrigins   []string `mapstructure:"allowed_origins"`
-	AllowedMethods   []string `mapstructure:"allowed_methods"`
-	AllowedHeaders   []string `mapstructure:"allowed_headers"`
-	AllowCredentials bool     `mapstructure:"allow_credentials"`
-	MaxAge           int      `mapstructure:"max_age"`
 }
 
 type RateLimitConfig struct {
@@ -71,12 +63,61 @@ func (r RedisConfig) Addr() string {
 	return fmt.Sprintf("%s:%d", r.Host, r.Port)
 }
 
-type JWTConfig struct {
-	Secret          string        `mapstructure:"secret"`
-	AccessTokenTTL  time.Duration `mapstructure:"access_token_ttl"`
+type RabbitMQConfig struct {
+	Host     string `mapstructure:"host"`
+	Port     int    `mapstructure:"port"`
+	User     string `mapstructure:"user"`
+	Password string `mapstructure:"password"`
+	Vhost    string `mapstructure:"vhost"`
 }
 
+func (r RabbitMQConfig) DSN() string {
+	return fmt.Sprintf("amqp://%s:%s@%s:%d/%s",
+		r.User, r.Password, r.Host, r.Port, r.Vhost)
+}
+
+type JWTConfig struct {
+	Secret         string        `mapstructure:"secret"`
+	AccessTokenTTL time.Duration `mapstructure:"access_token_ttl"`
+}
+
+// SecretBytes returns the JWT secret as []byte for signing.
+func (j JWTConfig) SecretBytes() []byte {
+	return []byte(j.Secret)
+}
+
+var (
+	cfg *Config
+)
+
+// Get returns the loaded config. Loads from config.yaml on first call.
+func Get() *Config {
+
+	if cfg != nil {
+		return cfg
+	}
+
+	c, err := load("../../config.yaml")
+	if err != nil {
+		panic(fmt.Sprintf("config: %v", err))
+	}
+	cfg = c
+	return cfg
+}
+
+// Load reads the given config file and stores it as the global config.
 func Load(path string) (*Config, error) {
+	c, err := load(path)
+	if err != nil {
+		return nil, err
+	}
+
+	cfg = c
+
+	return c, nil
+}
+
+func load(path string) (*Config, error) {
 	v := viper.New()
 	v.SetConfigFile(path)
 
@@ -101,10 +142,10 @@ func Load(path string) (*Config, error) {
 
 	v.AutomaticEnv()
 
-	var cfg Config
-	if err := v.Unmarshal(&cfg); err != nil {
+	var c Config
+	if err := v.Unmarshal(&c); err != nil {
 		return nil, fmt.Errorf("unmarshal config: %w", err)
 	}
 
-	return &cfg, nil
+	return &c, nil
 }

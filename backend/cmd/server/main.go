@@ -18,7 +18,7 @@ import (
 )
 
 func main() {
-	cfg, err := config.Load("config.yaml")
+	cfg, err := config.Load("../../config.yaml")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "load config: %v\n", err)
 		os.Exit(1)
@@ -37,7 +37,7 @@ func main() {
 		log.Fatal().Err(err).Msg("init redis")
 	}
 
-	r := router.Setup(cfg, log, db, rdb)
+	r := router.Setup(cfg, log, db)
 
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%d", cfg.Server.Port),

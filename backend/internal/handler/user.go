@@ -2,11 +2,9 @@ package handler
 
 import (
 	"errors"
-	"net/http"
 	"strconv"
 
 	"papers-agent/backend/internal/middleware"
-	"papers-agent/backend/internal/model"
 	"papers-agent/backend/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -26,17 +24,14 @@ func NewUserHandler(svc *service.UserService, log zerolog.Logger) *UserHandler {
 
 func (h *UserHandler) Health(c *gin.Context) {
 	h.log.Debug().Msg("health check")
-	c.JSON(http.StatusOK, model.Success(gin.H{
+	OK(c, gin.H{
 		"status":  "ok",
 		"service": "papers-agent-backend",
-	}))
+	})
 }
 
 func (h *UserHandler) Ping(c *gin.Context) {
-	c.JSON(http.StatusOK, model.APIResponse{
-		Success: true,
-		Data:    gin.H{"message": "pong"},
-	})
+	OK(c, gin.H{"message": "pong"})
 }
 
 // --- auth ---
@@ -44,44 +39,44 @@ func (h *UserHandler) Ping(c *gin.Context) {
 func (h *UserHandler) Register(c *gin.Context) {
 	var req service.RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, model.Error(err.Error()))
+		BadRequest(c, err.Error())
 		return
 	}
 
 	user, err := h.svc.Register(req)
 	if err != nil {
-		status := http.StatusInternalServerError
 		if errors.Is(err, service.ErrUsernameTaken) || errors.Is(err, service.ErrEmailTaken) {
-			status = http.StatusConflict
+			Conflict(c, err.Error())
+			return
 		}
-		c.JSON(status, model.Error(err.Error()))
+		InternalError(c, err.Error())
 		return
 	}
 
-	c.JSON(http.StatusCreated, model.Success(user))
+	Created(c, user)
 }
 
 func (h *UserHandler) Login(c *gin.Context) {
 	var req service.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, model.Error(err.Error()))
+		BadRequest(c, err.Error())
 		return
 	}
 
 	token, user, err := h.svc.Login(req)
 	if err != nil {
-		status := http.StatusInternalServerError
 		if errors.Is(err, service.ErrInvalidPassword) {
-			status = http.StatusUnauthorized
+			Unauthorized(c, err.Error())
+			return
 		}
-		c.JSON(status, model.Error(err.Error()))
+		InternalError(c, err.Error())
 		return
 	}
 
-	c.JSON(http.StatusOK, model.Success(gin.H{
+	OK(c, gin.H{
 		"token": token,
 		"user":  user,
-	}))
+	})
 }
 
 func (h *UserHandler) Profile(c *gin.Context) {
@@ -90,14 +85,14 @@ func (h *UserHandler) Profile(c *gin.Context) {
 	user, err := h.svc.GetProfile(userID.(uint))
 	if err != nil {
 		if errors.Is(err, service.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, model.Error(err.Error()))
+			NotFound(c, err.Error())
 			return
 		}
-		c.JSON(http.StatusInternalServerError, model.Error(err.Error()))
+		InternalError(c, err.Error())
 		return
 	}
 
-	c.JSON(http.StatusOK, model.Success(user))
+	OK(c, user)
 }
 
 func (h *UserHandler) UpdateProfile(c *gin.Context) {
@@ -105,24 +100,24 @@ func (h *UserHandler) UpdateProfile(c *gin.Context) {
 
 	var req service.UpdateProfileRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, model.Error(err.Error()))
+		BadRequest(c, err.Error())
 		return
 	}
 
 	user, err := h.svc.UpdateProfile(userID.(uint), req)
 	if err != nil {
-		status := http.StatusInternalServerError
 		switch {
 		case errors.Is(err, service.ErrUsernameTaken), errors.Is(err, service.ErrEmailTaken):
-			status = http.StatusConflict
+			Conflict(c, err.Error())
 		case errors.Is(err, service.ErrUserNotFound):
-			status = http.StatusNotFound
+			NotFound(c, err.Error())
+		default:
+			InternalError(c, err.Error())
 		}
-		c.JSON(status, model.Error(err.Error()))
 		return
 	}
 
-	c.JSON(http.StatusOK, model.Success(user))
+	OK(c, user)
 }
 
 // --- admin ---
@@ -133,79 +128,79 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 
 	users, total, err := h.svc.ListUsers(page, pageSize)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, model.Error(err.Error()))
+		InternalError(c, err.Error())
 		return
 	}
 
-	c.JSON(http.StatusOK, model.Success(gin.H{
+	OK(c, gin.H{
 		"users":     users,
 		"total":     total,
 		"page":      page,
 		"page_size": pageSize,
-	}))
+	})
 }
 
 func (h *UserHandler) GetUser(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, model.Error("invalid user id"))
+		BadRequest(c, "invalid user id")
 		return
 	}
 
 	user, err := h.svc.GetProfile(uint(id))
 	if err != nil {
 		if errors.Is(err, service.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, model.Error(err.Error()))
+			NotFound(c, err.Error())
 			return
 		}
-		c.JSON(http.StatusInternalServerError, model.Error(err.Error()))
+		InternalError(c, err.Error())
 		return
 	}
 
-	c.JSON(http.StatusOK, model.Success(user))
+	OK(c, user)
 }
 
 func (h *UserHandler) UpdateUser(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, model.Error("invalid user id"))
+		BadRequest(c, "invalid user id")
 		return
 	}
 
 	var req service.UpdateUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, model.Error(err.Error()))
+		BadRequest(c, err.Error())
 		return
 	}
 
 	user, err := h.svc.UpdateUser(uint(id), req)
 	if err != nil {
 		if errors.Is(err, service.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, model.Error(err.Error()))
+			NotFound(c, err.Error())
 			return
 		}
-		c.JSON(http.StatusInternalServerError, model.Error(err.Error()))
+		InternalError(c, err.Error())
 		return
 	}
 
-	c.JSON(http.StatusOK, model.Success(user))
+	OK(c, user)
 }
 
 func (h *UserHandler) DeleteUser(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, model.Error("invalid user id"))
+		BadRequest(c, "invalid user id")
 		return
 	}
 
 	if err := h.svc.DeleteUser(uint(id)); err != nil {
 		if errors.Is(err, service.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, model.Error(err.Error()))
+			NotFound(c, err.Error())
 			return
 		}
-		c.JSON(http.StatusInternalServerError, model.Error(err.Error()))
+		InternalError(c, err.Error())
 		return
 	}
 
-	c.JSON(http.StatusOK, model.Success(gin.H{"message": "user deleted"}))
+	OK(c, gin.H{"message": "user deleted"})
 }

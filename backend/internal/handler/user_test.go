@@ -6,8 +6,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"papers-agent/backend/internal/model"
-
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog"
 )
@@ -37,13 +35,13 @@ func TestHealthEndpoint(t *testing.T) {
 		t.Fatalf("expected status %d, got %d", http.StatusOK, rec.Code)
 	}
 
-	var body model.APIResponse
+	var body APIResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 
-	if !body.Success {
-		t.Fatal("expected success true")
+	if body.Code != 0 {
+		t.Fatalf("expected code 0, got %d: %s", body.Code, body.Message)
 	}
 
 	data, ok := body.Data.(map[string]interface{})
@@ -67,12 +65,12 @@ func TestPingEndpoint(t *testing.T) {
 		t.Fatalf("expected status %d, got %d", http.StatusOK, rec.Code)
 	}
 
-	var body model.APIResponse
+	var body APIResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 
-	if !body.Success {
-		t.Fatal("expected success true")
+	if body.Code != 0 {
+		t.Fatalf("expected code 0, got %d: %s", body.Code, body.Message)
 	}
 }

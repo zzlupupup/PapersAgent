@@ -24,7 +24,7 @@ type UserService struct {
 func NewUserService(repo *repository.UserRepository, cfg config.JWTConfig) *UserService {
 	return &UserService{
 		repo:      repo,
-		jwtSecret: []byte(cfg.Secret),
+		jwtSecret: cfg.SecretBytes(),
 		jwtTTL:    cfg.AccessTokenTTL,
 	}
 }
