@@ -1,0 +1,35 @@
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Go
+backend/bin/
+backend/tmp/
+backend/*.exe
+backend/*.test
+backend/coverage.out
+
+# Build/cache
+dist/
+build/
+coverage/
+.cache/
